@@ -1,0 +1,200 @@
+{% extends 'assessments/base.html' %}
+{% load assessment_extras %}
+{% block title %}Карточка испытуемого{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="section-header">
+        <div>
+            <h1>{{ subject.username }}</h1>
+            <p class="muted">Имя: {{ subject.first_name|default:'—' }}; возраст: {{ subject.profile.age|default:'—' }}; пол: {{ subject.profile.gender|default:'—' }}</p>
+        </div>
+        <a class="btn light" href="{% url 'subject_list' %}">← К списку испытуемых</a>
+    </div>
+</div>
+
+<div class="grid">
+    <div class="metric"><div class="value">{{ stats.total_sessions }}</div><div>прохождений</div></div>
+    <div class="metric"><div class="value">{{ stats.avg_overall }}%</div><div>средний общий балл</div></div>
+    <div class="metric"><div class="value">{{ stats.best_overall }}%</div><div>лучший результат</div></div>
+    <div class="metric"><div class="value">{{ stats.latest_level }}</div><div>последний уровень</div></div>
+</div>
+
+<div class="zone-hint">
+    <div class="weak"><strong>&lt; 45%</strong> — зона поддержки</div>
+    <div class="medium"><strong>45–69%</strong> — зона развития</div>
+    <div class="strong"><strong>70%+</strong> — сильная зона</div>
+</div>
+
+<div class="grid-2" style="margin-top:18px;">
+    <div class="card chart-card">
+        <h2>Профиль по категориям</h2>
+        {% if latest_profile %}
+            <div class="chart-wrap"><canvas id="subjectRadarChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Пока нет завершённых прохождений.</div>
+        {% endif %}
+    </div>
+
+    <div class="card chart-card">
+        <h2>Динамика общего балла</h2>
+        {% if session_history %}
+            <div class="chart-wrap"><canvas id="subjectHistoryChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Пока нет завершённых прохождений.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Последний профиль: сравнение со средним</h2>
+    {% if latest_profile %}
+        <div class="legend">
+            <span class="legend-subject">Испытуемый</span>
+            <span class="legend-average">Среднее по всем</span>
+        </div>
+        <div class="chart-list">
+            {% for item in latest_profile %}
+                <div class="chart-row compare">
+                    <div>{{ item.label }}</div>
+                    <div class="compare-bars">
+                        <div>
+                            <div class="compare-label"><span>Испытуемый</span><strong>{{ item.subject_value }}%</strong></div>
+                            <div class="bar-track"><div class="bar-fill {{ item.zone }}" style="width:{{ item.subject_value|bar_width }}%"></div></div>
+                            <div class="mini-note"><span class="pill {{ item.zone }}">{{ item.subject_value|score_zone_label }}</span></div>
+                        </div>
+                        <div>
+                            <div class="compare-label"><span>Среднее по всем</span><strong>{{ item.population_value }}%</strong></div>
+                            <div class="bar-track"><div class="bar-fill secondary" style="width:{{ item.population_value|bar_width }}%"></div></div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">Пока нет завершённых прохождений.</div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>История прохождений</h2>
+    {% if session_history %}
+        <div class="history-list">
+            {% for item in session_history %}
+                <div class="history-row">
+                    <div>{{ item.date }}</div>
+                    <div><strong>{{ item.overall_score }}%</strong></div>
+                    <div><div class="bar-track"><div class="bar-fill {{ item.zone }}" style="width:{{ item.overall_score|bar_width }}%"></div></div></div>
+                    <div>{{ item.level }}</div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">Пока нет завершённых прохождений.</div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Прохождения</h2>
+    {% if sessions %}
+        <table>
+            <thead><tr><th>Дата</th><th>Общий балл</th><th>Уровень</th><th>Категории</th></tr></thead>
+            <tbody>
+            {% for session in sessions %}
+                <tr>
+                    <td>{{ session.created_at|date:'d.m.Y H:i' }}</td>
+                    <td><span class="pill {{ session.overall_score|score_zone }}">{{ session.overall_score }}%</span></td>
+                    <td>{{ session.get_level_display }}</td>
+                    <td>Формы {{ session.forms_score }}%, Цвета {{ session.colors_score }}%, Счёт {{ session.counting_score }}%, Память {{ session.memory_score }}%, Логика {{ session.logic_score }}%</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="empty-state">Пока нет прохождений.</div>
+    {% endif %}
+</div>
+
+{{ subject_chart_data|json_script:"subject-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const dataEl = document.getElementById('subject-chart-data');
+    if (!dataEl || typeof Chart === 'undefined') return;
+
+    const data = JSON.parse(dataEl.textContent);
+    const css = getComputedStyle(document.documentElement);
+    const accent = css.getPropertyValue('--accent').trim();
+    const blue = css.getPropertyValue('--blue').trim();
+    const weak = css.getPropertyValue('--weak').trim();
+    const medium = css.getPropertyValue('--medium').trim();
+    const strong = css.getPropertyValue('--strong').trim();
+
+    function zoneColor(value) {
+        if (value < 45) return weak;
+        if (value < 70) return medium;
+        return strong;
+    }
+
+    const radarCanvas = document.getElementById('subjectRadarChart');
+    if (radarCanvas) {
+        new Chart(radarCanvas, {
+            type: 'radar',
+            data: {
+                labels: data.profile.labels,
+                datasets: [
+                    {
+                        label: 'Испытуемый',
+                        data: data.profile.subjectValues,
+                        borderColor: accent,
+                        backgroundColor: 'rgba(79,70,229,.16)',
+                        pointBackgroundColor: data.profile.subjectValues.map(zoneColor)
+                    },
+                    {
+                        label: 'Среднее по всем',
+                        data: data.profile.populationValues,
+                        borderColor: blue,
+                        backgroundColor: 'rgba(37,99,235,.08)',
+                        pointBackgroundColor: blue
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: { r: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } } }
+            }
+        });
+    }
+
+    const historyCanvas = document.getElementById('subjectHistoryChart');
+    if (historyCanvas) {
+        new Chart(historyCanvas, {
+            type: 'line',
+            data: {
+                labels: data.history.labels,
+                datasets: [{
+                    label: 'Общий балл, %',
+                    data: data.history.values,
+                    borderColor: accent,
+                    backgroundColor: 'rgba(79,70,229,.12)',
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointBackgroundColor: data.history.values.map(zoneColor)
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: { y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } } }
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

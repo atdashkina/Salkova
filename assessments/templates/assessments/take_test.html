@@ -1,0 +1,28 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Диагностика{% endblock %}
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+    <div class="card">
+        <h1>Диагностический тест</h1>
+        <p class="muted">Для бинарных заданий: 0 — неверно, 1 — верно. Для категории «Счёт»: 0–3 балла.</p>
+        {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+    </div>
+    {% for block in question_blocks %}
+        <div class="card">
+            <h2>{{ block.label }}</h2>
+            {% for field in block.fields %}
+                <div class="question">
+                    <div>{{ field.errors }}</div>
+                    <strong>{{ field.label }}</strong>
+                    <div class="muted">{{ field.help_text }}</div>
+                    {{ field }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+    <div class="card">
+        <button type="submit">Завершить тест и сформировать план</button>
+    </div>
+</form>
+{% endblock %}

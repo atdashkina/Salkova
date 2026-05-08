@@ -1,0 +1,13 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:auto">
+    <h1>Вход</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Войти</button>
+    </form>
+    <p class="muted">Для демо после посева данных: admin/admin123 или child/child123.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Регистрация испытуемого{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:auto">
+    <h1>Регистрация испытуемого</h1>
+    <p class="muted">Администратор создаётся через команду seed_demo или стандартную команду createsuperuser.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Создать профиль</button>
+    </form>
+</div>
+{% endblock %}

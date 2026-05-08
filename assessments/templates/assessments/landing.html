@@ -1,0 +1,17 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Прототип системы{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Прототип системы персонализации развивающих заданий</h1>
+    <p class="muted">Система проводит диагностику по пяти когнитивным категориям, определяет уровень развития и формирует персональный план заданий.</p>
+    <div class="grid">
+        <div class="metric"><div class="value">50</div><div>диагностических заданий</div></div>
+        <div class="metric"><div class="value">5</div><div>категорий навыков</div></div>
+        <div class="metric"><div class="value">4</div><div>уровня развития</div></div>
+    </div>
+    <p style="margin-top:18px">
+        <a class="btn" href="{% url 'register_subject' %}">Зарегистрировать испытуемого</a>
+        <a class="btn secondary" href="{% url 'login' %}">Войти</a>
+    </p>
+</div>
+{% endblock %}

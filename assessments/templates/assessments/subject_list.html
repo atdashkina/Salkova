@@ -1,0 +1,23 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Испытуемые{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Испытуемые</h1>
+    <table>
+        <thead><tr><th>Логин</th><th>Имя</th><th>Возраст</th><th>Пол</th><th>Тестов</th></tr></thead>
+        <tbody>
+        {% for subject in subjects %}
+            <tr>
+                <td><a href="{% url 'subject_detail' subject.id %}">{{ subject.username }}</a></td>
+                <td>{{ subject.first_name|default:'—' }}</td>
+                <td>{{ subject.profile.age|default:'—' }}</td>
+                <td>{{ subject.profile.gender|default:'—' }}</td>
+                <td>{{ subject.sessions_total }}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="5" class="muted">Испытуемых пока нет.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

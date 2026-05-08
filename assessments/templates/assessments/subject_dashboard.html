@@ -1,0 +1,30 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Кабинет испытуемого{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Кабинет испытуемого</h1>
+    <p class="muted">Возраст: {{ profile.age|default:'не указан' }}; пол: {{ profile.gender|default:'не указан' }}</p>
+    <a class="btn" href="{% url 'start_test' %}">Начать диагностику</a>
+</div>
+<div class="card">
+    <h2>История прохождений</h2>
+    {% if sessions %}
+        <table>
+            <thead><tr><th>Дата</th><th>Возраст</th><th>Общий балл</th><th>Уровень</th><th></th></tr></thead>
+            <tbody>
+            {% for session in sessions %}
+                <tr>
+                    <td>{{ session.created_at|date:'d.m.Y H:i' }}</td>
+                    <td>{{ session.age }}</td>
+                    <td>{{ session.overall_score }}%</td>
+                    <td>{% if session.level != None %}<span class="pill">{{ session.get_level_display }}</span>{% else %}не завершён{% endif %}</td>
+                    <td>{% if session.is_completed %}<a href="{% url 'test_result' session.id %}">Открыть</a>{% else %}<a href="{% url 'take_test' session.id %}">Продолжить</a>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="muted">Пока нет завершённых диагностик.</p>
+    {% endif %}
+</div>
+{% endblock %}

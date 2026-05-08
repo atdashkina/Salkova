@@ -1,0 +1,99 @@
+{% extends 'assessments/base.html' %}
+{% load assessment_extras %}
+{% block title %}Результат диагностики{% endblock %}
+{% block content %}
+<div class="card">
+    <h1>Результат диагностики</h1>
+    <p><span class="pill">{{ session.get_level_display }}</span></p>
+    <p class="muted">{{ session.recommendation }}</p>
+    <div class="grid">
+        <div class="metric"><div class="value">{{ session.overall_score }}%</div><div>общий балл</div></div>
+        <div class="metric"><div class="value">{{ session.age }}</div><div>возраст</div></div>
+        <div class="metric"><div class="value">{{ session.plan_items.count }}</div><div>заданий в плане</div></div>
+    </div>
+</div>
+
+<div class="zone-hint">
+    <div class="weak"><strong>&lt; 45%</strong> — зона поддержки</div>
+    <div class="medium"><strong>45–69%</strong> — зона развития</div>
+    <div class="strong"><strong>70%+</strong> — сильная зона</div>
+</div>
+
+<div class="grid-2" style="margin-top:18px;">
+    <div class="card chart-card">
+        <h2>Профиль по категориям</h2>
+        <div class="chart-wrap"><canvas id="resultProfileChart"></canvas></div>
+    </div>
+    <div class="card">
+        <h2>Профиль по категориям</h2>
+        <table>
+            <tr><th>Категория</th><th>Балл</th><th>Зона</th><th>Визуально</th></tr>
+            {% for item in profile_scores %}
+                <tr>
+                    <td>{{ item.label }}</td>
+                    <td>{{ item.value }}%</td>
+                    <td><span class="pill {{ item.value|score_zone }}">{{ item.value|score_zone_label }}</span></td>
+                    <td><div class="score-bar"><span class="{{ item.value|score_zone }}" style="width:{{ item.value|bar_width }}%"></span></div></td>
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Персональный план развивающих заданий</h2>
+    {% for block in plan_by_category %}
+        <h3>{{ block.label }}</h3>
+        {% if block.items %}
+            <ol>
+                {% for item in block.items %}<li>{{ item.task.text }}</li>{% endfor %}
+            </ol>
+        {% else %}
+            <p class="muted">Нет заданий для этой категории.</p>
+        {% endif %}
+    {% endfor %}
+</div>
+
+{{ result_chart_data|json_script:"result-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const dataEl = document.getElementById('result-chart-data');
+    if (!dataEl || typeof Chart === 'undefined') return;
+
+    const data = JSON.parse(dataEl.textContent);
+    const css = getComputedStyle(document.documentElement);
+    const weak = css.getPropertyValue('--weak').trim();
+    const medium = css.getPropertyValue('--medium').trim();
+    const strong = css.getPropertyValue('--strong').trim();
+
+    function zoneColor(value) {
+        if (value < 45) return weak;
+        if (value < 70) return medium;
+        return strong;
+    }
+
+    new Chart(document.getElementById('resultProfileChart'), {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Балл, %',
+                data: data.values,
+                backgroundColor: data.values.map(zoneColor),
+                borderRadius: 10
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: { y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } } }
+        }
+    });
+})();
+</script>
+{% endblock %}

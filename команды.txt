@@ -1,0 +1,12 @@
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+python -m venv .venv
+.venv\Scripts\activate
+
+pip install -r requirements.txt
+python manage.py makemigrations assessments
+python manage.py migrate
+python manage.py load_excel_data
+python manage.py add_diverse_sessions
+python manage.py train_ml_model
+python manage.py runserver

@@ -1,0 +1,293 @@
+{% extends 'assessments/base.html' %}
+{% load assessment_extras %}
+{% block title %}Панель администратора{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="section-header">
+        <div>
+            <h1>Панель администратора</h1>
+            <p class="muted">Сводная аналитика по испытуемым с фильтрами, графиками и цветовой индикацией зон.</p>
+        </div>
+        <p>
+            <a class="btn" href="{% url 'subject_list' %}">Испытуемые</a>
+            <a class="btn secondary" href="/admin/">Django admin</a>
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Фильтры</h2>
+    <form class="filter-form" method="get">
+        <label>Возраст
+            <select name="age">
+                <option value="">Все</option>
+                {% for option in age_options %}
+                    <option value="{{ option.value }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Пол
+            <select name="gender">
+                <option value="">Все</option>
+                {% for option in gender_options %}
+                    <option value="{{ option.value }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Уровень
+            <select name="level">
+                <option value="">Все</option>
+                {% for option in level_options %}
+                    <option value="{{ option.value }}" {% if option.selected %}selected{% endif %}>{{ option.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Дата от
+            <input type="date" name="date_from" value="{{ filters.date_from }}">
+        </label>
+        <label>Дата до
+            <input type="date" name="date_to" value="{{ filters.date_to }}">
+        </label>
+        <label>Испытуемый
+            <input type="search" name="subject" value="{{ filters.subject }}" placeholder="логин или имя">
+        </label>
+        <div class="filter-actions">
+            <button type="submit">Применить</button>
+            <a class="btn light" href="{% url 'admin_dashboard' %}">Сбросить</a>
+        </div>
+    </form>
+</div>
+
+<div class="grid">
+    <div class="metric"><div class="value">{{ subjects_count }}</div><div>испытуемых всего</div></div>
+    <div class="metric"><div class="value">{{ filtered_subjects_count }}</div><div>испытуемых в выборке</div></div>
+    <div class="metric"><div class="value">{{ sessions_count }}</div><div>завершённых тестов</div></div>
+    <div class="metric"><div class="value">{{ avg_overall }}%</div><div>средний общий балл</div></div>
+    <div class="metric"><div class="value">{{ avg_attempts_per_subject }}</div><div>прохождений на испытуемого</div></div>
+</div>
+
+<div class="zone-hint">
+    <div class="weak"><strong>&lt; 45%</strong> — зона поддержки</div>
+    <div class="medium"><strong>45–69%</strong> — зона развития</div>
+    <div class="strong"><strong>70%+</strong> — сильная зона</div>
+</div>
+
+<div class="grid-2" style="margin-top:18px;">
+    <div class="card chart-card">
+        <h2>Средние баллы по категориям</h2>
+        {% if sessions_count %}
+            <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Нет данных для графика.</div>
+        {% endif %}
+    </div>
+    <div class="card chart-card">
+        <h2>Распределение по уровням</h2>
+        {% if level_distribution %}
+            <div class="chart-wrap"><canvas id="levelChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Нет данных для графика.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card chart-card">
+        <h2>Средний общий балл по возрастам</h2>
+        {% if age_summary %}
+            <div class="chart-wrap"><canvas id="ageChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Нет данных по возрастам.</div>
+        {% endif %}
+    </div>
+    <div class="card chart-card">
+        <h2>Распределение по полу</h2>
+        {% if gender_summary %}
+            <div class="chart-wrap"><canvas id="genderChart"></canvas></div>
+        {% else %}
+            <div class="empty-state">Нет данных по полу.</div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <h2>Средние зоны по категориям</h2>
+        {% if category_averages %}
+            <div class="chart-list">
+                {% for item in category_averages %}
+                    <div class="chart-row">
+                        <div>{{ item.label }}</div>
+                        <div><strong>{{ item.value }}%</strong></div>
+                        <div><div class="bar-track"><div class="bar-fill {{ item.zone }}" style="width:{{ item.value|bar_width }}%"></div></div></div>
+                        <div><span class="pill {{ item.zone }}">{{ item.value|score_zone_label }}</span></div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">Нет данных.</div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Статус ML-модели</h2>
+        {% if model_status.exists %}
+            <p><span class="pill zone-strong">Модель обучена</span></p>
+            <table>
+                <tr><th>Файл</th><td>{{ model_status.path }}</td></tr>
+                <tr><th>Создана</th><td>{{ model_status.created_at|default:'—' }}</td></tr>
+                <tr><th>Silhouette Score</th><td>{{ model_status.silhouette|default:'—' }}</td></tr>
+                <tr><th>Davies-Bouldin Index</th><td>{{ model_status.davies_bouldin|default:'—' }}</td></tr>
+                <tr><th>Calinski-Harabasz Index</th><td>{{ model_status.calinski_harabasz|default:'—' }}</td></tr>
+            </table>
+        {% else %}
+            <p><span class="pill zone-medium">Модель ещё не обучена</span></p>
+            <p class="muted">Выполните команду <code>python manage.py load_excel_data</code> или <code>python manage.py train_ml_model</code>.</p>
+            {% if model_status.error %}<p class="muted">Ошибка: {{ model_status.error }}</p>{% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Последние прохождения в выбранной выборке</h2>
+    {% if recent_sessions %}
+        <table>
+            <thead><tr><th>Дата</th><th>Испытуемый</th><th>Возраст</th><th>Пол</th><th>Общий балл</th><th>Уровень</th></tr></thead>
+            <tbody>
+            {% for session in recent_sessions %}
+                <tr>
+                    <td>{{ session.completed_at|date:'d.m.Y H:i' }}</td>
+                    <td><a href="{% url 'subject_detail' session.user.id %}">{{ session.user.username }}</a></td>
+                    <td>{{ session.age }}</td>
+                    <td>{{ session.gender|default:'—' }}</td>
+                    <td><span class="pill {{ session.overall_score|score_zone }}">{{ session.overall_score }}%</span></td>
+                    <td>{{ session.get_level_display }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <div class="empty-state">По выбранным фильтрам нет завершённых диагностик.</div>
+    {% endif %}
+</div>
+
+{{ admin_chart_data|json_script:"admin-chart-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const dataEl = document.getElementById('admin-chart-data');
+    if (!dataEl || typeof Chart === 'undefined') return;
+
+    const data = JSON.parse(dataEl.textContent);
+    const css = getComputedStyle(document.documentElement);
+    const accent = css.getPropertyValue('--accent').trim();
+    const blue = css.getPropertyValue('--blue').trim();
+    const weak = css.getPropertyValue('--weak').trim();
+    const medium = css.getPropertyValue('--medium').trim();
+    const strong = css.getPropertyValue('--strong').trim();
+    const muted = css.getPropertyValue('--muted').trim();
+
+    function zoneColor(value) {
+        if (value < 45) return weak;
+        if (value < 70) return medium;
+        return strong;
+    }
+
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { position: 'bottom' },
+            tooltip: { enabled: true }
+        }
+    };
+
+    const categoryCanvas = document.getElementById('categoryChart');
+    if (categoryCanvas) {
+        new Chart(categoryCanvas, {
+            type: 'bar',
+            data: {
+                labels: data.category.labels,
+                datasets: [{
+                    label: 'Средний балл, %',
+                    data: data.category.values,
+                    backgroundColor: data.category.values.map(zoneColor),
+                    borderRadius: 10
+                }]
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } }
+                }
+            }
+        });
+    }
+
+    const levelCanvas = document.getElementById('levelChart');
+    if (levelCanvas) {
+        new Chart(levelCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: data.level.labels,
+                datasets: [{
+                    label: 'Количество прохождений',
+                    data: data.level.values,
+                    backgroundColor: [weak, medium, strong, accent, blue]
+                }]
+            },
+            options: commonOptions
+        });
+    }
+
+    const ageCanvas = document.getElementById('ageChart');
+    if (ageCanvas) {
+        new Chart(ageCanvas, {
+            type: 'line',
+            data: {
+                labels: data.age.labels,
+                datasets: [{
+                    label: 'Средний общий балл, %',
+                    data: data.age.values,
+                    borderColor: accent,
+                    backgroundColor: 'rgba(79,70,229,.12)',
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointBackgroundColor: data.age.values.map(zoneColor)
+                }]
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    y: { beginAtZero: true, max: 100, ticks: { callback: value => value + '%' } }
+                }
+            }
+        });
+    }
+
+    const genderCanvas = document.getElementById('genderChart');
+    if (genderCanvas) {
+        new Chart(genderCanvas, {
+            type: 'bar',
+            data: {
+                labels: data.gender.labels,
+                datasets: [{
+                    label: 'Количество прохождений',
+                    data: data.gender.values,
+                    backgroundColor: blue,
+                    borderRadius: 10
+                }]
+            },
+            options: {
+                ...commonOptions,
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'assessments/base.html' %}
+{% block title %}Начало диагностики{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:auto">
+    <h1>Начало диагностики</h1>
+    <p class="muted">Укажите параметры ребёнка. После этого откроется диагностический тест.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Перейти к тесту</button>
+    </form>
+</div>
+{% endblock %}
